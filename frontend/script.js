@@ -1,356 +1,213 @@
 /**
- * Company Knowledge RAG - Frontend Logic
+ * NexusRAG - Unified Intelligence Interface
  */
 
-// API Base URL
 const API_BASE = '/v1';
 
-// State
-let documents = [];
+// DOM Selectors
+const ui = {
+    fileInput: document.getElementById('fileInput'),
+    uploadArea: document.getElementById('uploadArea'),
+    uploadStatus: document.getElementById('uploadStatus'),
+    documentsList: document.getElementById('documentsList'),
+    chatContainer: document.getElementById('chatContainer'),
+    queryInput: document.getElementById('queryInput'),
+    queryButton: document.getElementById('queryButton'),
+    streamToggle: document.getElementById('streamToggle')
+};
 
-// DOM Elements
-const fileInput = document.getElementById('fileInput');
-const uploadArea = document.getElementById('uploadArea');
-const uploadStatus = document.getElementById('uploadStatus');
-const documentsList = document.getElementById('documentsList');
-const chatContainer = document.getElementById('chatContainer');
-const queryInput = document.getElementById('queryInput');
-const queryButton = document.getElementById('queryButton');
-const streamToggle = document.getElementById('streamToggle');
-
-// Initialize
+// --- Initialization ---
 document.addEventListener('DOMContentLoaded', () => {
-    initUploadArea();
-    initQueryInput();
-    loadDocuments();
+    setupUpload();
+    setupChat();
+    refreshDocs();
     
-    // Configure marked options
     if (window.marked) {
-        marked.setOptions({
-            breaks: true,
-            gfm: true
-        });
+        marked.setOptions({ breaks: true, gfm: true });
     }
 });
 
-// Upload Area
-function initUploadArea() {
-    uploadArea.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', handleFileSelect);
+// --- Document Management ---
+function setupUpload() {
+    ui.uploadArea.onclick = () => ui.fileInput.click();
+    ui.fileInput.onchange = (e) => startUpload(e.target.files[0]);
     
-    uploadArea.addEventListener('dragover', (e) => {
+    // Smooth drag handlers
+    ui.uploadArea.ondragover = (e) => { e.preventDefault(); ui.uploadArea.style.borderColor = 'var(--primary)'; };
+    ui.uploadArea.ondragleave = () => { ui.uploadArea.style.borderColor = ''; };
+    ui.uploadArea.ondrop = (e) => {
         e.preventDefault();
-        uploadArea.classList.add('dragover');
-    });
-    
-    uploadArea.addEventListener('dragleave', () => {
-        uploadArea.classList.remove('dragover');
-    });
-    
-    uploadArea.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadArea.classList.remove('dragover');
-        if (e.dataTransfer.files.length > 0) {
-            handleFileUpload(e.dataTransfer.files[0]);
-        }
-    });
+        ui.uploadArea.style.borderColor = '';
+        if (e.dataTransfer.files[0]) startUpload(e.dataTransfer.files[0]);
+    };
 }
 
-function handleFileSelect(e) {
-    const file = e.target.files[0];
-    if (file) handleFileUpload(file);
-}
-
-async function handleFileUpload(file) {
-    const allowedTypes = ['.pdf', '.txt', '.text', '.docx', '.md'];
-    const fileType = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+async function startUpload(file) {
+    if (!file) return;
+    ui.uploadStatus.innerHTML = `<span style="color:var(--primary-bright)">• Indexing: ${file.name}...</span>`;
     
-    if (!allowedTypes.includes(fileType)) {
-        showUploadStatus(`File type ${fileType} not supported`, 'error');
-        return;
-    }
-    
-    if (file.size > 50 * 1024 * 1024) {
-        showUploadStatus('File too large (Max 50MB)', 'error');
-        return;
-    }
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    
-    showUploadStatus('Uploading & Indexing...', 'info');
+    const fd = new FormData();
+    fd.append('file', file);
     
     try {
-        const response = await fetch(`${API_BASE}/documents`, {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok) {
-            showUploadStatus(`Directly indexed: ${file.name}`, 'success');
-            loadDocuments();
+        const res = await fetch(`${API_BASE}/documents`, { method: 'POST', body: fd });
+        if (res.ok) {
+            ui.uploadStatus.innerHTML = `<span style="color:var(--success)">✓ Successfully indexed</span>`;
+            setTimeout(() => ui.uploadStatus.innerHTML = '', 3000);
+            refreshDocs();
         } else {
-            showUploadStatus(data.detail || 'Upload failed', 'error');
+            const data = await res.json();
+            ui.uploadStatus.innerHTML = `<span style="color:var(--error)">× ${data.detail || 'Failed'}</span>`;
         }
-    } catch (error) {
-        showUploadStatus('Network error during upload', 'error');
+    } catch (err) {
+        ui.uploadStatus.innerHTML = `<span style="color:var(--error)">× Connection failed</span>`;
     }
 }
 
-function showUploadStatus(message, type) {
-    uploadStatus.textContent = message;
-    uploadStatus.className = 'upload-status ' + type;
-    setTimeout(() => {
-        if (type !== 'info') uploadStatus.style.display = 'none';
-    }, 5000);
-}
-
-// Documents List
-async function loadDocuments() {
-    try {
-        const response = await fetch(`${API_BASE}/documents`);
-        const data = await response.json();
-        if (data.success) {
-            documents = data.documents || [];
-            renderDocuments();
-        }
-    } catch (error) {
-        console.error('Error loading documents:', error);
+async function refreshDocs() {
+    const res = await fetch(`${API_BASE}/documents`);
+    const data = await res.json();
+    if (data.success) {
+        renderDocs(data.documents);
     }
 }
 
-function renderDocuments() {
-    if (documents.length === 0) {
-        documentsList.innerHTML = '<p class="no-documents">No documents found</p>';
+function renderDocs(docs) {
+    if (!docs.length) {
+        ui.documentsList.innerHTML = '<div style="color:var(--text-dim); font-size:0.8rem; text-align:center; padding:1rem;">Empty Library</div>';
         return;
     }
-    
-    documentsList.innerHTML = documents.map(doc => `
-        <div class="document-item">
-            <div class="document-info">
-                <div class="document-name">${escapeHtml(doc.filename)}</div>
-                <div class="document-meta">${doc.chunk_count} chunks • ${formatFileSize(doc.file_size)}</div>
+    ui.documentsList.innerHTML = docs.map(doc => `
+        <div class="doc-item">
+            <div class="doc-info">
+                <div class="doc-name" title="${doc.filename}">${esc(doc.filename)}</div>
+                <div class="doc-meta">${doc.chunk_count} chunks</div>
             </div>
-            <button class="document-delete" onclick="deleteDocument('${doc.document_id}')">×</button>
+            <button class="btn-remove" onclick="removeDoc('${doc.document_id}')">×</button>
         </div>
     `).join('');
 }
 
-async function deleteDocument(id) {
-    if (!confirm('Permanently delete this document from the knowledge base?')) return;
+async function removeDoc(id) {
+    if (confirm('Permanently remove this knowledge source?')) {
+        await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' });
+        refreshDocs();
+    }
+}
+
+// --- Chat Core ---
+function setupChat() {
+    ui.queryInput.onkeydown = (e) => { if (e.key === 'Enter') execQuery(); };
+    ui.queryButton.onclick = execQuery;
+}
+
+async function execQuery() {
+    const q = ui.queryInput.value.trim();
+    if (!q || ui.queryButton.disabled) return;
+    
+    ui.queryInput.value = '';
+    createMsg('user', q);
+    
+    ui.queryButton.disabled = true;
+    const streamMode = ui.streamToggle.checked;
+    
     try {
-        const response = await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' });
-        if (response.ok) loadDocuments();
-    } catch (error) {
-        alert('Failed to delete document');
-    }
-}
-
-// Query Input
-function initQueryInput() {
-    queryInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            handleQuery();
-        }
-    });
-    queryButton.addEventListener('click', handleQuery);
-}
-
-async function handleQuery() {
-    const question = queryInput.value.trim();
-    if (!question) return;
-    
-    if (documents.length === 0) {
-        addMessage('system', 'Please upload some documents first.');
-        return;
-    }
-    
-    addMessage('user', question);
-    queryInput.value = '';
-    queryButton.disabled = true;
-    
-    const stream = streamToggle.checked;
-    
-    if (stream) {
-        await handleStreamingQuery(question);
-    } else {
-        await handleNormalQuery(question);
-    }
-    
-    queryButton.disabled = false;
-}
-
-async function handleNormalQuery(question) {
-    const loadingId = addLoadingMessage();
-    try {
-        const response = await fetch(`${API_BASE}/query`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, stream: false })
-        });
-        
-        const data = await response.json();
-        removeMessage(loadingId);
-        
-        if (response.ok) {
-            addMessage('assistant', data.answer, data.sources, data.confidence);
+        if (streamMode) {
+            await streamQuery(q);
         } else {
-            addMessage('assistant', 'Error: ' + (data.detail || 'Query failed'));
+            await normalQuery(q);
         }
-    } catch (error) {
-        removeMessage(loadingId);
-        addMessage('assistant', 'Network error');
+    } catch (e) {
+        createMsg('assistant', "System error. Please check your connection.");
+    } finally {
+        ui.queryButton.disabled = false;
     }
 }
 
-async function handleStreamingQuery(question) {
-    const messageId = 'msg-' + Date.now();
-    addEmptyAssistantMessage(messageId);
-    let fullAnswer = "";
-    let sourcesAdded = false;
+async function normalQuery(q) {
+    const mid = createMsg('assistant', 'Consulting knowledge base...');
+    const res = await fetch(`${API_BASE}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, stream: false })
+    });
+    const d = await res.json();
+    updateMsg(mid, d.answer, d.sources, d.confidence);
+}
 
-    try {
-        const response = await fetch(`${API_BASE}/query`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, stream: true })
-        });
+async function streamQuery(q) {
+    const mid = createMsg('assistant', 'Thinking...');
+    let text = "";
+    
+    const res = await fetch(`${API_BASE}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, stream: true })
+    });
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
 
-        while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            
-            const chunk = decoder.decode(value);
-            const lines = chunk.split('\n');
-            
-            for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                    try {
-                        const data = JSON.parse(line.substring(6));
-                        
-                        if (data.sources && !sourcesAdded) {
-                            updateMessageSources(messageId, data.sources, data.confidence);
-                            sourcesAdded = true;
-                        }
-                        
-                        if (data.answer_chunk) {
-                            fullAnswer += data.answer_chunk;
-                            updateMessageContent(messageId, fullAnswer);
-                        }
-                        
-                        if (data.done) {
-                            // Final cleanup if needed
-                        }
-                    } catch (e) {
-                        console.error('Error parsing SSE data:', e);
-                    }
+    while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+        
+        for (const line of lines) {
+            if (line.startsWith('data: ')) {
+                const data = JSON.parse(line.substring(6));
+                if (data.answer_chunk) {
+                    text += data.answer_chunk;
+                    updateMsg(mid, text);
+                }
+                if (data.sources) {
+                    updateMsgMeta(mid, data.sources, data.confidence);
                 }
             }
         }
-    } catch (error) {
-        updateMessageContent(messageId, 'Error during streaming: ' + error.message);
     }
 }
 
-// Message UI Helpers
-function addMessage(type, content, sources = null, confidence = null) {
-    const div = document.createElement('div');
-    div.className = `chat-message ${type}`;
+// --- UI Helpers ---
+function createMsg(type, content) {
+    const mid = 'msg-' + Date.now();
+    const row = document.createElement('div');
+    row.className = 'message-width';
+    row.innerHTML = `
+        <div class="message ${type}" id="${mid}">
+            <div class="message-header">${type === 'user' ? 'You' : 'Nexus Assistant'}</div>
+            <div class="bubble markdown-content">${renderMd(content)}</div>
+            <div class="meta-section"></div>
+        </div>
+    `;
+    ui.chatContainer.appendChild(row);
+    scroll();
+    return mid;
+}
+
+function updateMsg(mid, content, sources, confidence) {
+    const el = document.getElementById(mid);
+    if (!el) return;
+    el.querySelector('.bubble').innerHTML = renderMd(content);
+    if (sources) updateMsgMeta(mid, sources, confidence);
+    scroll();
+}
+
+function updateMsgMeta(mid, sources, confidence) {
+    const el = document.getElementById(mid);
+    const meta = el.querySelector('.meta-section');
+    if (!sources || !sources.length) return;
     
-    let html = `<div class="message-content">${renderMarkdown(content)}</div>`;
-    
-    if (type === 'assistant' && sources) {
-        html += renderSources(sources, confidence);
-    }
-    
-    div.innerHTML = html;
-    chatContainer.appendChild(div);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+    meta.innerHTML = `
+        <div class="sources-container">
+            ${sources.map(s => `<div class="source-item">📄 ${esc(s.document_name)}</div>`).join('')}
+            ${confidence ? `<div class="confidence-metrics">● Grounding Confidence: ${Math.round(confidence*100)}%</div>` : ''}
+        </div>
+    `;
 }
 
-function addEmptyAssistantMessage(id) {
-    const div = document.createElement('div');
-    div.className = 'chat-message assistant';
-    div.id = id;
-    div.innerHTML = `<div class="message-content">...</div><div class="sources-container"></div>`;
-    chatContainer.appendChild(div);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
-}
-
-function updateMessageContent(id, content) {
-    const msg = document.getElementById(id);
-    if (msg) {
-        const contentDiv = msg.querySelector('.message-content');
-        contentDiv.innerHTML = renderMarkdown(content);
-        chatContainer.scrollTop = chatContainer.scrollHeight;
-    }
-}
-
-function updateMessageSources(id, sources, confidence) {
-    const msg = document.getElementById(id);
-    if (msg) {
-        const sourcesDiv = msg.querySelector('.sources-container');
-        sourcesDiv.innerHTML = renderSources(sources, confidence);
-    }
-}
-
-function renderMarkdown(text) {
-    if (window.marked) {
-        return marked.parse(text);
-    }
-    return text.replace(/\n/g, '<br>');
-}
-
-function renderSources(sources, confidence) {
-    if (!sources || sources.length === 0) return '';
-    
-    let html = `<div class="sources">
-        <div class="sources-title">Verified Sources</div>
-        ${sources.map(s => `
-            <div class="source-item">
-                <span>${escapeHtml(s.document_name)}</span>
-                <span class="source-similarity">${Math.round(s.similarity * 100)}% Match</span>
-            </div>
-        `).join('')}`;
-    
-    if (confidence) {
-        html += `<div class="confidence">Confidence Score: ${Math.round(confidence * 100)}%</div>`;
-    }
-    
-    html += `</div>`;
-    return html;
-}
-
-function addLoadingMessage() {
-    const id = 'loading-' + Date.now();
-    addMessage('assistant loading', '<div class="spinner"></div> Assistant is thinking...', null, null);
-    const msgs = chatContainer.querySelectorAll('.chat-message');
-    msgs[msgs.length - 1].id = id;
-    return id;
-}
-
-function removeMessage(id) {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-}
-
-// Utilities
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-function formatFileSize(bytes) {
-    if (!bytes) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-}
+function renderMd(t) { return marked.parse(t); }
+function scroll() { ui.chatContainer.scrollTop = ui.chatContainer.scrollHeight; }
+function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }

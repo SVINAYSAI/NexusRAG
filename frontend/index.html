@@ -1,74 +1,94 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Company Knowledge RAG | AI Assistant</title>
+    <title>NexusRAG | Enterprise Intelligence</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Marked.js for markdown rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
+
 <body>
-    <div class="container">
-        <header>
-            <h1>Knowledge Base</h1>
-            <p class="subtitle">AI-powered document intelligence</p>
+    <aside class="sidebar">
+        <div class="brand">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path
+                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                </path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+            <h1>NexusRAG</h1>
+        </div>
+
+        <div class="upload-button" id="uploadArea">
+            <input type="file" id="fileInput" hidden accept=".pdf,.txt,.text,.docx,.md">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Add Knowledge</span>
+            <div class="subtext">PDF, DOCX, or Markdown</div>
+        </div>
+
+        <div id="uploadStatus"></div>
+
+        <div class="sidebar-label">Indexed Documents</div>
+        <div class="document-list" id="documentsList">
+            <!-- Documents injected by JS -->
+        </div>
+    </aside>
+
+    <main class="main-chat">
+        <header class="top-bar">
+            <div class="status-indicator">
+                <div class="dot"></div>
+                <span>Nexus Core Online</span>
+            </div>
+            <div class="options">
+                <label
+                    style="font-size: 0.8rem; color: var(--text-dim); cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+                    <input type="checkbox" id="streamToggle" checked> Stream
+                </label>
+            </div>
         </header>
 
-        <main class="side-panel">
-            <section class="upload-section">
-                <h2>Upload Documents</h2>
-                <div class="upload-area" id="uploadArea">
-                    <input type="file" id="fileInput" accept=".pdf,.txt,.text,.docx,.md" hidden>
-                    <div class="upload-content">
-                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                        <p>Click to upload or drag & drop</p>
-                        <p class="file-types">PDF, Word, Markdown or Text (max 50MB)</p>
+        <section class="chat-scroller" id="chatContainer">
+            <div class="message-width">
+                <div class="message assistant">
+                    <div class="message-header">Nexus Assistant</div>
+                    <div class="bubble markdown-content">
+                        <p>Welcome to **NexusRAG**. I've successfully initialized the retrieval engine. Upload your
+                            documents to begin exploring your company's knowledge base.</p>
                     </div>
-                </div>
-                <div id="uploadStatus" class="upload-status"></div>
-                
-                <div class="documents-list">
-                    <h3>Your Documents</h3>
-                    <div id="documentsList" class="documents-container">
-                        <p class="no-documents">No documents uploaded yet</p>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <section class="chat-section">
-            <div class="chat-container" id="chatContainer">
-                <div class="chat-message assistant">
-                    <div class="message-content">
-                        <p>Hello! I'm your AI assistant. Upload your documents, and I'll help you find information, summarize content, or answer specific questions based on them.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="query-interface">
-                <div class="query-options">
-                    <label class="stream-toggle">
-                        <input type="checkbox" id="streamToggle" checked>
-                        <span>Stream Response</span>
-                    </label>
-                </div>
-                <div class="query-input">
-                    <input type="text" id="queryInput" placeholder="Type your question here...">
-                    <button id="queryButton">Send</button>
                 </div>
             </div>
         </section>
 
-        <footer>
-            <p>Powered by Gemini API & ChromaDB • Secure • Grounded • Accurate</p>
-        </footer>
-    </div>
+        <div class="bottom-input">
+            <div class="input-container">
+                <div class="input-box">
+                    <input type="text" id="queryInput" placeholder="How can I help you today?">
+                    <button id="queryButton" class="btn-send">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+                <div style="text-align: center; color: var(--text-dim); font-size: 0.7rem; margin-top: 0.75rem;">
+                    Answers are grounded in your uploaded documents.
+                </div>
+            </div>
+        </div>
+    </main>
 
     <script src="script.js"></script>
 </body>
+
 </html>

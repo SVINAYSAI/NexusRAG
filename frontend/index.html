@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Knowledge RAG | AI Assistant</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Marked.js for markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Knowledge Base</h1>
+            <p class="subtitle">AI-powered document intelligence</p>
+        </header>
+
+        <main class="side-panel">
+            <section class="upload-section">
+                <h2>Upload Documents</h2>
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept=".pdf,.txt,.text,.docx,.md" hidden>
+                    <div class="upload-content">
+                        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p>Click to upload or drag & drop</p>
+                        <p class="file-types">PDF, Word, Markdown or Text (max 50MB)</p>
+                    </div>
+                </div>
+                <div id="uploadStatus" class="upload-status"></div>
+                
+                <div class="documents-list">
+                    <h3>Your Documents</h3>
+                    <div id="documentsList" class="documents-container">
+                        <p class="no-documents">No documents uploaded yet</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <section class="chat-section">
+            <div class="chat-container" id="chatContainer">
+                <div class="chat-message assistant">
+                    <div class="message-content">
+                        <p>Hello! I'm your AI assistant. Upload your documents, and I'll help you find information, summarize content, or answer specific questions based on them.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="query-interface">
+                <div class="query-options">
+                    <label class="stream-toggle">
+                        <input type="checkbox" id="streamToggle" checked>
+                        <span>Stream Response</span>
+                    </label>
+                </div>
+                <div class="query-input">
+                    <input type="text" id="queryInput" placeholder="Type your question here...">
+                    <button id="queryButton">Send</button>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <p>Powered by Gemini API & ChromaDB • Secure • Grounded • Accurate</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
